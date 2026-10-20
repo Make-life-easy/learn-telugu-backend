@@ -41,16 +41,27 @@ var maxAgeRe = regexp.MustCompile(`max-age=(\d+)`)
 type FirebaseVerifier struct {
 	projectID string
 	client    *http.Client
+	keysURL   string // certURL unless a test overrides it
 
 	mu      sync.RWMutex
 	keys    map[string]*rsa.PublicKey
 	expires time.Time
+
+	// refreshMu serialises key fetches; lastFetch limits how often an unknown
+	// kid can make us call Google, so bad tokens cannot trigger a fetch per request.
+	refreshMu sync.Mutex
+	lastFetch time.Time
+	now       func() time.Time
 }
+
+// minRefreshInterval is the shortest gap between two key fetches.
+const minRefreshInterval = time.Minute
 
 func NewFirebaseVerifier(projectID string) *FirebaseVerifier {
 	return &FirebaseVerifier{
 		projectID: projectID,
 		client:    &http.Client{Timeout: 10 * time.Second},
+		now:       time.Now,
 	}
 }
 
@@ -81,6 +92,11 @@ func (v *FirebaseVerifier) Verify(ctx context.Context, idToken string) (Claims, 
 	if sub == "" || len(sub) > 128 {
 		return Claims{}, fmt.Errorf("%w: bad subject", ErrInvalidToken)
 	}
+	// Firebase requires auth_time to be present and in the past.
+	authTime, _ := claims["auth_time"].(float64)
+	if authTime <= 0 || time.Unix(int64(authTime), 0).After(v.now().Add(time.Minute)) {
+		return Claims{}, fmt.Errorf("%w: bad auth_time", ErrInvalidToken)
+	}
 	email, _ := claims["email"].(string)
 	name, _ := claims["name"].(string)
 	return Claims{UID: sub, Email: email, Name: name}, nil
@@ -89,10 +105,20 @@ func (v *FirebaseVerifier) Verify(ctx context.Context, idToken string) (Claims, 
 func (v *FirebaseVerifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 	v.mu.RLock()
 	k, ok := v.keys[kid]
-	fresh := time.Now().Before(v.expires)
+	fresh := v.now().Before(v.expires)
 	v.mu.RUnlock()
 	if ok && fresh {
 		return k, nil
+	}
+	if fresh && !ok {
+		// Keys are current but the kid is unknown: only refetch if we have not
+		// fetched recently (Google rotates keys, but not every minute).
+		v.refreshMu.Lock()
+		recent := v.now().Sub(v.lastFetch) < minRefreshInterval
+		v.refreshMu.Unlock()
+		if recent {
+			return nil, errors.New("unknown signing key")
+		}
 	}
 	if err := v.refresh(ctx); err != nil {
 		if ok {
@@ -109,8 +135,23 @@ func (v *FirebaseVerifier) key(ctx context.Context, kid string) (*rsa.PublicKey,
 	return k, nil
 }
 
+func (v *FirebaseVerifier) certURL() string {
+	if v.keysURL != "" {
+		return v.keysURL
+	}
+	return certURL
+}
+
 func (v *FirebaseVerifier) refresh(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, certURL, nil)
+	v.refreshMu.Lock()
+	defer v.refreshMu.Unlock()
+	// Another request may have refreshed while we waited for the lock.
+	if v.now().Sub(v.lastFetch) < time.Second {
+		return nil
+	}
+	v.lastFetch = v.now()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.certURL(), nil)
 	if err != nil {
 		return err
 	}
