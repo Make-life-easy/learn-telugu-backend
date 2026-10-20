@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: telugu
+      POSTGRES_PASSWORD: telugu
+      POSTGRES_DB: telugu
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telugu -d telugu"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      PORT: "8080"
+      DATABASE_URL: postgres://telugu:telugu@db:5432/telugu?sslmode=disable
+      AUTH_MODE: dev
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
