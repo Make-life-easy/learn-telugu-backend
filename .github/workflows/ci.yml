@@ -6,11 +6,29 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: telugu
+          POSTGRES_PASSWORD: telugu
+          POSTGRES_DB: telugu
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U telugu -d telugu"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://telugu:telugu@localhost:5432/telugu?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.23"
+          go-version-file: go.mod
       - run: go vet ./...
       - run: go build ./...
-      - run: go test ./...
+      - run: go test -race ./...
+      - name: Validate course content
+        run: go run ./cmd/loadcourse -check
