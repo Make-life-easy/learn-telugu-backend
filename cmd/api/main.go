@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // the day boundary needs user time zones even on images without zoneinfo
 
 	"github.com/Make-life-easy/learn-telugu-backend/internal/auth"
 	"github.com/Make-life-easy/learn-telugu-backend/internal/config"
