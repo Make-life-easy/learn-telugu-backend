@@ -13,6 +13,8 @@ import (
 
 	"github.com/Make-life-easy/learn-telugu-backend/internal/auth"
 	"github.com/Make-life-easy/learn-telugu-backend/internal/httpx"
+	"github.com/Make-life-easy/learn-telugu-backend/internal/progress"
+	"github.com/Make-life-easy/learn-telugu-backend/internal/settings"
 )
 
 type Deps struct {
@@ -39,6 +41,8 @@ func New(d Deps) http.Handler {
 
 	repo := auth.NewRepo(d.Pool)
 	ah := &auth.Handler{Repo: repo}
+	sh := &settings.Handler{Repo: settings.NewRepo(d.Pool), Users: repo}
+	ph := &progress.Handler{Repo: progress.NewRepo(d.Pool)}
 
 	r.Route("/v1", func(r chi.Router) {
 		r.Use(auth.Verify(d.Verifier))
@@ -47,6 +51,8 @@ func New(d Deps) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireUser(repo))
 			r.Get("/me", ah.Me)
+			r.Put("/settings", sh.Put)
+			r.Get("/progress", ph.Get)
 		})
 	})
 	return r
