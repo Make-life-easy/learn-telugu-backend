@@ -4,6 +4,8 @@ ADR-001 is the base design. This file records later decisions and deviations, ne
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-07 | `GET /v1/progress`: words learned = words in completed lessons; average score = post-tests only (sum of scores / sum of totals); words to revise = up to 5 with mistakes, most first; current day = completed lessons + 1. | Post-tests show what was learned; pre-tests would lower the number unfairly. One call serves both the Progress tab and the Profile badges. |
+| 2026-12-07 | Levels are shown as numbers only ("Level 1"); no level names yet. | Only level 1's name existed in the design; names can be added later without an API change. |
 | 2026-12-06 | `PUT /v1/settings` takes the full set (language, level, reminder time, time zone, reminders switch); every field is required. | The app always holds all values; a full replace is simpler than partial updates and can't leave half-set data. |
 | 2026-12-06 | `users.setup_completed_at` is set by the first settings save and returned as `setupCompleted`. | The app shows Setup only when it is false, so a reinstall or a second phone skips it. `isNewUser` was wrong for a user who quit during Setup. |
 | 2026-12-06 | `users.reminders_enabled` (default true) backs the app's Push notifications switch. | The reminder job must skip users who turned reminders off. |

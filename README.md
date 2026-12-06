@@ -8,8 +8,9 @@ Go backend for the Telugu learning app (one service, PostgreSQL). Design: ADR-00
 - PostgreSQL pool and an embedded migrator (`internal/db/migrations/*.sql`, applied once, in order).
 - Schema: users, lessons, words, sentences, letters, lesson_progress, attempts, answers, word_mastery, streaks, devices, tutor_usage.
 - Sign-in: Firebase ID token check (Google sign-in) or a dev mode for local testing.
-- Endpoints: `GET /healthz`, `GET /readyz`, `POST /v1/auth/session`, `GET /v1/me`, `PUT /v1/settings`.
+- Endpoints: `GET /healthz`, `GET /readyz`, `POST /v1/auth/session`, `GET /v1/me`, `PUT /v1/settings`, `GET /v1/progress`.
 - Settings: `PUT /v1/settings` saves language mode, Telugu level, reminder time, time zone and the reminders switch (all required). The first save marks setup as completed; the user JSON returns `remindersEnabled` and `setupCompleted`.
+- Progress: `GET /v1/progress[?month=YYYY-MM]` returns current day and level, streak, words learned, average post-test score, the month's completed days and up to 5 words to revise. Values stay at zero until lessons and attempts are recorded.
 - Course loader: `cmd/loadcourse` validates the lesson files in `content/` and loads approved lessons. Format: [content/README.md](content/README.md).
 - Streak rules: `internal/streak` (pure, table-tested).
 
@@ -55,4 +56,4 @@ With `TEST_DATABASE_URL` set, integration tests also run; each uses its own sche
 
 ## Next steps
 
-Test selection and `GET /v1/today`, attempts and lesson complete, progress, devices, AI tutor, push reminders.
+Test selection and `GET /v1/today`, attempts and lesson complete, devices, AI tutor, push reminders.
